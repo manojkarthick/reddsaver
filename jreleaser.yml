@@ -1,80 +1,79 @@
 environment:
   properties:
-    artifactsDir: out/jreleaser/assemble/reddsaver/archive
+    artifactsDir: artifacts
 
 project:
   name: reddsaver
   description: CLI tool to download saved media from Reddit
   longDescription: CLI tool to download saved and upvoted media from Reddit
-  website: https://github.com/manojkarthick/reddsaver
-  authors:
-    - Manoj Karthick
+  links:
+    homepage: https://github.com/manojkarthick/reddsaver
+  authors: [Manoj Karthick]
   license: MIT
-  extraProperties:
-    inceptionYear: 2020
+  inceptionYear: 2020
 
 platform:
   replacements:
-    'osx-x86_64': 'x86_64-apple-darwin'
-    'osx-aarch_64': 'aarch64-apple-darwin'
-    'linux-x86_64': 'x86_64-unknown-linux-gnu'
-    'linux-aarch_64': 'aarch64-unknown-linux-gnu'
-    'windows-x86_64': 'x86_64-pc-windows-msvc'
+    osx-x86_64: x86_64-apple-darwin
+    osx-aarch_64: aarch64-apple-darwin
+    linux-x86_64: x86_64-unknown-linux-gnu
+    linux-aarch_64: aarch64-unknown-linux-gnu
+    windows-x86_64: x86_64-pc-windows-msvc
 
 release:
   github:
+    owner: manojkarthick
     name: reddsaver
-    overwrite: true
     branch: master
-    changelog:
-      formatted: ALWAYS
-      format: '- {{commitShortHash}} {{commitTitle}}'
-      preset: conventional-commits
-      contributors:
-        enabled: false
+    skipTag: true
+    # release-please owns the tag, title and changelog.
+    overwrite: false
+    update:
+      enabled: true
+      sections: [ASSETS]
+    uploadAssets: ALWAYS
 
 assemble:
   archive:
     reddsaver:
       active: ALWAYS
-      formats:
-        - ZIP
+      formats: [ZIP]
       attachPlatform: true
       fileSets:
-        - input: 'target/{{ osPlatformReplaced }}/release'
-          output: 'bin'
-          includes: [ 'reddsaver{.exe,}' ]
-        - input: '.'
-          includes: [ 'LICENSE-MIT', 'LICENSE-APACHE' ]
+        - input: 'target/{{osPlatformReplaced}}/release'
+          output: bin
+          includes: ['reddsaver{.exe,}']
+        - input: .
+          includes: [LICENSE-MIT, LICENSE-APACHE]
 
 distributions:
   reddsaver:
     type: BINARY
     executable:
+      name: reddsaver
       windowsExtension: exe
     artifacts:
-      - path: '{{artifactsDir}}/{{distributionName}}-{{projectVersion}}-x86_64-apple-darwin.zip'
-        platform: 'osx-x86_64'
-      - path: '{{artifactsDir}}/{{distributionName}}-{{projectVersion}}-aarch64-apple-darwin.zip'
-        platform: 'osx-aarch_64'
-      - path: '{{artifactsDir}}/{{distributionName}}-{{projectVersion}}-x86_64-unknown-linux-gnu.zip'
-        platform: 'linux-x86_64'
-      - path: '{{artifactsDir}}/{{distributionName}}-{{projectVersion}}-aarch64-unknown-linux-gnu.zip'
-        platform: 'linux-aarch_64'
-      - path: '{{artifactsDir}}/{{distributionName}}-{{projectVersion}}-x86_64-pc-windows-msvc.zip'
-        platform: 'windows-x86_64'
+      - path: '{{artifactsDir}}/reddsaver-{{projectVersion}}-x86_64-apple-darwin.zip'
+        platform: osx-x86_64
+      - path: '{{artifactsDir}}/reddsaver-{{projectVersion}}-aarch64-apple-darwin.zip'
+        platform: osx-aarch_64
+      - path: '{{artifactsDir}}/reddsaver-{{projectVersion}}-x86_64-unknown-linux-gnu.zip'
+        platform: linux-x86_64
+      - path: '{{artifactsDir}}/reddsaver-{{projectVersion}}-aarch64-unknown-linux-gnu.zip'
+        platform: linux-aarch_64
+      - path: '{{artifactsDir}}/reddsaver-{{projectVersion}}-x86_64-pc-windows-msvc.zip'
+        platform: windows-x86_64
 
 packagers:
   brew:
     active: ALWAYS
-    continueOnError: false
     formulaName: Reddsaver
     multiPlatform: true
-    commitAuthor:
-      name: jreleaserbot
-      email: jreleaser@kordamp.org
-    tap:
+    skipTemplates: [README.md.tpl]
+    extraProperties:
+      skipLicenseFile: true
+    repository:
       active: ALWAYS
       owner: manojkarthick
       name: homebrew-tap
-      username: manojkarthick
+      tagRepository: false
