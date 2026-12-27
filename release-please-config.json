@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "last-release-sha": "3fb26cce7551856c695f2aa5a3f83aac8e2de9e3",
+  "packages": {
+    ".": {
+      "release-type": "rust",
+      "package-name": "reddsaver",
+      "changelog-path": "CHANGELOG.md",
+      "draft": false,
+      "prerelease": false,
+      "include-component-in-tag": false
+    }
+  }
+}

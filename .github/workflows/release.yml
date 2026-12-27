@@ -1,0 +1,123 @@
+name: Release
+
+on:
+  push:
+    branches: [master]
+
+# Two quick pushes to master would otherwise run release-please side by side
+# and race on the release PR. Queue them; never cancel a run mid-publish.
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  JRELEASER_VERSION: 1.27.0
+
+jobs:
+  release-please:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-24.04
+            jreleaser_platform: linux-x86_64
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+            jreleaser_platform: linux-aarch_64
+          - target: x86_64-apple-darwin
+            os: macos-15
+            jreleaser_platform: osx-x86_64
+          - target: aarch64-apple-darwin
+            os: macos-15
+            jreleaser_platform: osx-aarch_64
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            jreleaser_platform: windows-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - uses: jreleaser/release-action@v2
+        with:
+          version: ${{ env.JRELEASER_VERSION }}
+          arguments: assemble
+        env:
+          JRELEASER_PROJECT_VERSION: ${{ needs.release-please.outputs.version }}
+          JRELEASER_GITHUB_TOKEN: ${{ github.token }}
+          JRELEASER_PLATFORM_OVERRIDE: ${{ matrix.jreleaser_platform }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-${{ matrix.target }}
+          path: out/jreleaser/assemble/reddsaver/archive/*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [release-please, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      JRELEASER_PROJECT_VERSION: ${{ needs.release-please.outputs.version }}
+      JRELEASER_TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+      JRELEASER_GITHUB_TOKEN: ${{ github.token }}
+      JRELEASER_HOMEBREW_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: binary-*
+          path: artifacts
+          merge-multiple: true
+      - uses: jreleaser/release-action@v2
+        with:
+          version: ${{ env.JRELEASER_VERSION }}
+          arguments: release -PskipArchiveResolver
+      - uses: jreleaser/release-action@v2
+        with:
+          version: ${{ env.JRELEASER_VERSION }}
+          arguments: publish -PskipArchiveResolver
+
+  # Tags created with GITHUB_TOKEN trigger no other workflow, so Docker
+  # release images are built here instead of on a tag push.
+  docker:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker.yml
+    with:
+      version: ${{ needs.release-please.outputs.version }}
